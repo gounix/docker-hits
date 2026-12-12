@@ -25,9 +25,9 @@ SOFTWARE.
 package main
 
 import (
-	"fmt"
 	"docker-hits/producer"
 	"docker-hits/consumer"
+	"log/slog"
 	"os"
 	"strconv"
 )
@@ -52,7 +52,7 @@ func getReqNumFromEnv(variable string, deflt int) int {
 	}
 	value, err = strconv.Atoi(str)
 	if err != nil {
-		fmt.Printf("FATAL main.getEnv(%s) %s", variable, err)
+		slog.Error("main.getEnv", "variable", variable, "err", err)
 		os.Exit(1)
 	}
 	return value
@@ -66,14 +66,15 @@ func getEnv() {
 	namespace = os.Getenv("NAMESPACE")
 	image = os.Getenv("IMAGE")
 	if namespace == "" && image == ""{
-		fmt.Println("FATAL: environment variable NAMESPACE or IMAGE is required")
+		slog.Error("main.getEnv environment variable NAMESPACE or IMAGE is required")
 		os.Exit(1)
 	}
 
-	fmt.Printf("Environment:\nPORT: %d\nINTERVAL: %d\nNAMESPACE: %s\nIMAGE: %s\n", port, interval, namespace, image)
+	slog.Info("main.getEnv", "PORT", port, "INTERVAL", interval, "NAMESPACE", namespace, "IMAGE", image)
 }
 
 func main() {
+	slog.Info("docker-hits started", "version", "Development-version", "go", "Golang-version")
 	getEnv()
 	go producer.Put(interval, namespace, image)
 	consumer.Get(port, interval)

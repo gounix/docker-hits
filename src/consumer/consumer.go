@@ -25,10 +25,10 @@ SOFTWARE.
 package consumer
 
 import (
-	"fmt"
-	"net/http"
 	"docker-hits/data"
-	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
 )
 
 const promHeader = `# HELP docker_pull_count number of pulls of a docker repo
@@ -39,42 +39,29 @@ const promHeader = `# HELP docker_pull_count number of pulls of a docker repo
 var interval int
 
 func logRequest(r *http.Request) {
-	fmt.Printf("%s: %s %s %s\n", r.Host, r.Method, r.URL.Path, r.UserAgent())
+	slog.Info("consumer.logRequest","host", r.Host, "method", r.Method, "url", r.URL.Path, "userAgent", r.UserAgent())
 }
 
-func sendPromLines(w http.ResponseWriter, entry map[string]any) {
+func sendPromLines(w http.ResponseWriter, entry data.RepoT) {
 	var str string
 
-	str = fmt.Sprintf("docker_pull_count{docker_namespace=\"%s\",repo=\"%s\"} %.1f\n", entry["namespace"], entry["name"], entry["pull_count"])
+	str = fmt.Sprintf("docker_pull_count{docker_namespace=\"%s\",repo=\"%s\"} %d\n", entry.Namespace, entry.Name, entry.PullCount)
 	fmt.Fprintf(w, str)
-	fmt.Printf(str)
-	str = fmt.Sprintf("docker_star_count{docker_namespace=\"%s\",repo=\"%s\"} %.1f\n", entry["namespace"], entry["name"], entry["star_count"])
+	slog.Info("sendPromLines", "str", str)
+
+	str = fmt.Sprintf("docker_star_count{docker_namespace=\"%s\",repo=\"%s\"} %d\n", entry.Namespace, entry.Name, entry.StarCount)
 	fmt.Fprintf(w, str)
-	fmt.Printf(str)
+	slog.Info("sendPromLines", "str", str)
 }
 
 func metricsHandler(w http.ResponseWriter, r *http.Request) {
-type repo map[string]interface{}
-var dat repo
 
 	logRequest(r)
-	bytestr := data.Get()
-	json_err := json.Unmarshal(bytestr, &dat)
-	if json_err != nil {
-		fmt.Println("unmarshal error")
-	} else {
-		fmt.Fprintln(w, promHeader)
-		_, err := dat["results"]
-		if err {
-			// this is a namespace
-			for _, value := range dat["results"].([]any) {
-				entry := value.(map[string]any)
-				sendPromLines(w, entry)
-			}
-		} else {
-			// this is an image
-			sendPromLines(w, dat)
-		}
+	dat := data.Get()
+
+	fmt.Fprintln(w, promHeader)
+	for _, value := range dat.Results {
+		sendPromLines(w, value)
 	}
 }
 

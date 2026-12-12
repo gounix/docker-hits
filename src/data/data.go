@@ -25,39 +25,55 @@ SOFTWARE.
 package data
 
 import (
-	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 )
 
+type (
+	RepoT struct {
+		Name      string `json:"name"`
+		Namespace string `json:"namespace"`
+		PullCount int    `json:"pull_count"`
+		StarCount int    `json:"star_count"`
+	}
+	DockerT struct {
+		Count   int     `json:"count"`
+		Next    string  `json:"next"`
+		Results []RepoT `json:"results"`
+	}
+)
+
 var (
   mu sync.Mutex
-  last []byte
+  last DockerT
   timestamp time.Time
 )
 
-func Put(value []byte) {
+func Put(value DockerT) {
     mu.Lock()
     defer mu.Unlock()
 
-    fmt.Println("Put ", string(value))
+    slog.Info("data.Put", "entries", value.Count)
     last = value
     timestamp = time.Now()
 }
 
-func Get() []byte {
+func Get() DockerT {
     mu.Lock()
     defer mu.Unlock()
 
-    fmt.Println("Get ", string(last))
+    slog.Info("data.Get ", "entries", last.Count)
     return last
 }
 
 func Alive(interval int) bool {
 	now := time.Now()
 	diff := now.Sub(timestamp)
-	fmt.Printf("Alive: data is %.1f seconds old OK=%t\n", diff.Seconds(), diff.Seconds() < float64(2 * interval))
+
 	// consider the producer dead after it missed 2 intervals
-	return diff.Seconds() < float64(2 * interval)
+	ok := diff.Seconds() < float64(2 * interval)
+	slog.Info("data.Alive", "age", diff.Seconds(), "OK", ok)
+	return ok
 }
 
